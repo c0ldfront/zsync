@@ -1,0 +1,36 @@
+{
+	"include": ["server/tts"],
+	"exclude": ["vendor", ".zsync", "**/__pycache__", "**/node_modules"],
+
+	// Resolve torch/transformers/soundfile from the Audio8 virtualenv, so type
+	// checking sees the same packages the service imports at runtime.
+	"venvPath": "vendor/Audio8_TTS",
+	"venv": ".venv",
+	"pythonVersion": "3.12",
+	"pythonPlatform": "Linux",
+
+	// This is the mode Pylance uses by default; it catches real errors (bad
+	// overrides, wrong argument types) without demanding annotations everywhere.
+	"typeCheckingMode": "standard",
+
+	// The ML stack ships partial or missing stubs. Reporting every unknown type
+	// from torch/transformers would bury genuine problems in our own code.
+	"useLibraryCodeForTypes": true,
+	"reportMissingTypeStubs": "none",
+	"reportUnknownMemberType": "none",
+	"reportUnknownVariableType": "none",
+	"reportUnknownArgumentType": "none",
+	"reportUnknownParameterType": "none",
+	"reportMissingParameterType": "none",
+	"reportPrivateImportUsage": "none",
+
+	// Things we do want to hear about.
+	"reportIncompatibleMethodOverride": "error",
+	"reportUnusedImport": "error",
+	"reportUnusedVariable": "error",
+	"reportUndefinedVariable": "error",
+	"reportSelfClsParameterName": "error",
+	"reportTypedDictNotRequiredAccess": "error",
+	"reportOptionalMemberAccess": "warning",
+	"reportOptionalSubscript": "warning"
+}

@@ -1,0 +1,50 @@
+# Ruff — lint + format for the Python side (server/tts).
+# Run via ./zsync-up.sh --check, or directly:
+#   vendor/Audio8_TTS/.venv/bin/ruff check server/tts
+#   vendor/Audio8_TTS/.venv/bin/ruff format server/tts
+
+target-version = "py312"
+line-length = 100
+indent-width = 4
+
+# Vendored upstream code is not ours to lint.
+extend-exclude = ["vendor", ".zsync"]
+
+[lint]
+select = [
+    "F",    # pyflakes — real errors: undefined names, unused imports
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "I",    # import sorting
+    "N",    # pep8 naming
+    "UP",   # pyupgrade — modern syntax for the target version
+    "B",    # bugbear — likely bugs (mutable defaults, unused loop vars…)
+    "C4",   # comprehensions
+    "SIM",  # simplifications
+    "RET",  # return-statement hygiene
+    "ARG",  # unused arguments
+    "TID",  # tidy imports
+    "PIE",  # misc lints
+    "PERF", # obvious performance traps
+    "BLE",  # blind excepts — allowed only where a `noqa` explains why
+    "RUF",  # ruff-specific
+]
+
+# Nothing is ignored globally: the few broad `except Exception` blocks are the
+# service's HTTP and worker boundaries (one bad request must not kill the model
+# process) and each carries an inline `noqa: BLE001` saying so.
+ignore = []
+
+[lint.per-file-ignores]
+# The service is a single-file daemon: module-level model loading and the imports
+# that must follow sys.path setup are deliberate.
+"server/tts/tts_service.py" = ["E402"]
+
+[lint.isort]
+known-first-party = ["config"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true

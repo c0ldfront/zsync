@@ -1,0 +1,110 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.5.6/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"includes": [
+			"server/**/*.ts",
+			"**/*.json",
+			"!**/node_modules",
+			"!.zsync",
+			"!vendor",
+			"!**/bun.lock"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"indentWidth": 2,
+		"lineWidth": 90,
+		"lineEnding": "lf"
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double",
+			"semicolons": "always",
+			"trailingCommas": "all",
+			"arrowParentheses": "always"
+		},
+		"globals": ["Bun"]
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error",
+				"noUnusedFunctionParameters": "warn",
+				"useExhaustiveDependencies": "off"
+			},
+			"suspicious": {
+				"noAssignInExpressions": "error",
+				"noArrayIndexKey": "error",
+				"noAsyncPromiseExecutor": "error",
+				"noConfusingVoidType": "error",
+				"noEmptyBlockStatements": "error",
+				"noGlobalIsNan": "error",
+				"noRedeclare": "error",
+				"noSelfCompare": "error",
+				"noVar": "error",
+				"useIsArray": "error",
+				"noExplicitAny": "error",
+				"noConsole": { "level": "off" },
+				"noDoubleEquals": "error",
+				"useAwait": "warn"
+			},
+			"style": {
+				"useTemplate": "error",
+				"useConst": "error",
+				"noNonNullAssertion": "error",
+				"useNamingConvention": "off",
+				"noParameterAssign": "error",
+				"useAsConstAssertion": "error",
+				"useDefaultParameterLast": "error",
+				"useEnumInitializers": "error",
+				"useSelfClosingElements": "error",
+				"useSingleVarDeclarator": "error",
+				"noUnusedTemplateLiteral": "error",
+				"useNumberNamespace": "error",
+				"noInferrableTypes": "off",
+				"noUselessElse": "error"
+			},
+			"complexity": {
+				"noExcessiveCognitiveComplexity": {
+					"level": "warn",
+					"options": { "maxAllowedComplexity": 20 }
+				},
+				"useLiteralKeys": "error",
+				"noForEach": "off"
+			},
+			"performance": {
+				"noDelete": "off"
+			},
+			"nursery": {
+				"preset": "none"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**/pyrightconfig.json", "**/tsconfig.json", "**/biome.json"],
+			"json": {
+				"parser": {
+					"allowComments": true
+				}
+			}
+		}
+	]
+}

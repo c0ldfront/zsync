@@ -1,0 +1,81 @@
+# Self-hosted Zotero — configuration
+#
+# Copy to config.toml and edit. Both services read this same file:
+#   - the Bun sync server  (server/zotero-sync-server.ts)
+#   - the Python TTS service (server/tts/tts_service.py)
+#
+# Every value below is the built-in default, so an empty config.toml also works.
+# Environment variables still win over the file (see README).
+
+[paths]
+# All runtime state lives under one folder: store.json, files/, logs/, run/.
+# Relative paths resolve from the repo root.
+data = ".zsync"
+logs = ".zsync/logs"
+
+[sync]
+# Bind address for the sync server. Point Zotero's extensions.zotero.api.url here.
+host = "127.0.0.1"
+port = 24119
+
+[sync.identity]
+# The account the server reports to the client. Nothing here is a real credential —
+# it's a single-user self-host — but the values must stay stable: changing user_id
+# makes Zotero treat it as a different account.
+api_key = "SELFHOSTMOCKKEY000000000000"
+user_id = 424242
+username = "selfhosted"
+display_name = "Self Hosted"
+email = "selfhosted@localhost"
+
+[tts]
+# Read Aloud voices generated locally by Audio8-TTS. Set enabled = false to serve
+# no cloud voices (Zotero then falls back to your OS voices).
+enabled = true
+host = "127.0.0.1"
+port = 24130
+
+# Model directory, relative to the repo root (or absolute).
+model_path = "vendor/Audio8_TTS/model/audio8_tts_0_6B_preview"
+
+# torch.compile makes generation ~3.7x faster but costs a few minutes of
+# compilation at startup. Set false for a fast start while developing.
+compile = true
+
+# Generation/batching. See server/tts/README.md for why these values.
+max_batch = 16          # chunks generated together in one pass
+batch_buckets = [1, 2, 4, 8, 16]  # compiled batch widths (batches pad up to one)
+batch_window = 0.12     # seconds spent collecting concurrent chunks
+chunk_chars = 130       # long text is split into chunks of about this size
+max_new_tokens = 1024   # ~47s of audio; a cap, sentences stop earlier
+gap_seconds = 0.05      # silence inserted between concatenated chunks
+
+# Languages the voices are offered for. Audio8 is multilingual and Zotero picks a
+# voice per detected paragraph language — offering every language it supports
+# keeps Read Aloud from falling back to robotic OS voices mid-document.
+locales = ["en", "es", "fr", "de", "it", "nl", "pl", "ja", "ko", "zh"]
+
+# Voices. Audio8 clones a speaker from a reference clip: without one it invents a
+# random voice per chunk. `reference` is a file in server/tts/voices/ and
+# `transcript` must be exactly what is said in it.
+[[tts.voices]]
+id = "audio8-en-warm"
+label = "Audio8 Warm"
+reference = "cross_enref_zh_01.mp3"
+transcript = "The bakery opened before sunrise, and the first trays of bread were already cooling beside the window."
+seed = 42
+default = true
+
+[[tts.voices]]
+id = "audio8-en-clear"
+label = "Audio8 Clear"
+reference = "cross_enref_zh_03.mp3"
+transcript = "After the storm passed, the children ran outside to inspect the branches scattered across the yard."
+seed = 7
+
+[[tts.voices]]
+id = "audio8-en-soft"
+label = "Audio8 Soft"
+reference = "chaos_schism_en_01.mp3"
+transcript = "Really needs more coffee or something, but I have no time to do any coffee because I have too many deadlines. I should pass everything tomorrow and I feel really very bad."
+seed = 2024

@@ -1,0 +1,97 @@
+# Self-hosted Zotero — production compose.
+#
+#   UID=$(id -u) GID=$(id -g) docker compose up -d --build
+#   docker compose logs -f
+#   docker compose down                 # SIGTERM, then waits stop_grace_period
+#
+# GPU: the tts service needs the NVIDIA Container Toolkit on the host
+# (`nvidia-ctk runtime configure`). Run without it via:
+#   docker compose up -d sync           # sync only, no GPU
+#
+# Ports are published to 127.0.0.1 ONLY. This stack has no real authentication —
+# binding it to a LAN address would expose your library. To reach it from another
+# machine, put it behind a reverse proxy that terminates TLS and authenticates.
+
+name: zotero-selfhost
+
+x-common: &common
+  restart: unless-stopped
+  init: true # PID-1 reaper; our processes still get SIGTERM directly
+  user: "${UID:-1000}:${GID:-1000}"
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-build-args: &build-args
+  UID: "${UID:-1000}"
+  GID: "${GID:-1000}"
+  VERSION: "${VERSION:-dev}"
+  REVISION: "${REVISION:-unknown}"
+
+services:
+  sync:
+    <<: *common
+    build:
+      context: .
+      target: sync
+      args: *build-args
+    image: zotero-selfhost/sync:${VERSION:-dev}
+    container_name: zotero-sync
+    ports:
+      - "127.0.0.1:${SYNC_PORT:-24119}:24119"
+    environment:
+      HOST: 0.0.0.0 # bind inside the container; the port mapping scopes exposure
+      PORT: "24119"
+      # Reach the TTS container by service name rather than localhost.
+      TTS_HOST: tts
+      TTS_PORT: "24130"
+      TTS_ENABLED: "${TTS_ENABLED:-1}"
+    volumes:
+      - ./.zsync:/app/.zsync # library, attachments, logs — owned by UID/GID
+      - ./config.toml:/app/config.toml:ro
+    # Sync writes store.json on nearly every request; give it room to finish.
+    stop_grace_period: 30s
+    depends_on:
+      tts:
+        condition: service_healthy
+        required: false # sync works fine if TTS is absent or still warming
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  tts:
+    <<: *common
+    build:
+      context: .
+      target: tts
+      args: *build-args
+    image: zotero-selfhost/tts:${VERSION:-dev}
+    container_name: zotero-tts
+    ports:
+      - "127.0.0.1:${TTS_PORT:-24130}:24130"
+    environment:
+      TTS_HOST: 0.0.0.0
+      TTS_PORT: "24130"
+      AUDIO8_MODEL: /models/audio8_tts_0_6B_preview
+      TTS_COMPILE: "${TTS_COMPILE:-1}"
+    volumes:
+      - ./.zsync:/app/.zsync # logs + the compile cache
+      - ./config.toml:/app/config.toml:ro
+      - ./server/tts/voices:/app/server/tts/voices:ro # reference clips
+      - ${MODEL_DIR:-./vendor/Audio8_TTS/model}:/models:ro # weights stay outside the image
+    # A generation in flight can take ~15s; let it finish before SIGKILL.
+    stop_grace_period: 60s
+    # Model + CUDA context need real shared memory.
+    shm_size: "1gb"
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

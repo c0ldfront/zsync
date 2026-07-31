@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+#
+# Pre-commit: refuse a commit that wouldn't pass CI.
+#
+# Runs biome (TS lint+format), tsc (types), ruff (Python lint+format), pyright
+# (Python types), python syntax, and shell syntax — but only for the categories actually touched by the
+# staged change, so a docs-only commit doesn't wait on a typecheck.
+#
+# Installed by `./zsync-up.sh --setup`, or manually:
+#     git config core.hooksPath .githooks
+#
+# Bypass for a genuine emergency:  git commit --no-verify
+#
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+RED=$'\033[31m'; GRN=$'\033[32m'; DIM=$'\033[2m'; BOLD=$'\033[1m'; OFF=$'\033[0m'
+failed=0
+step() { printf '%s\n' "${DIM}  $1${OFF}"; }
+pass() { printf '%s\n' "${GRN}  ✓ $1${OFF}"; }
+fail() { printf '%s\n' "${RED}  ✗ $1${OFF}"; failed=1; }
+
+# Only consider files staged for this commit (Added/Copied/Modified/Renamed).
+staged() { git diff --cached --name-only --diff-filter=ACMR -- "$@"; }
+
+ts_files=$(staged '*.ts' '*.json')
+py_files=$(staged '*.py')
+sh_files=$(staged '*.sh')
+
+[ -z "$ts_files$py_files$sh_files" ] && exit 0
+printf '%s\n' "${BOLD}pre-commit${OFF}"
+
+# --- TypeScript ---------------------------------------------------------------
+if [ -n "$ts_files" ]; then
+  step "biome (lint + format)…"
+  if (cd server && bunx --bun biome check ..) >/dev/null 2>&1; then
+    pass "biome"
+  else
+    fail "biome — fix with: cd server && bun run fix"
+    (cd server && bunx --bun biome check ..) 2>&1 | tail -20
+  fi
+
+  step "typescript…"
+  if (cd server && bunx tsc --noEmit) >/dev/null 2>&1; then
+    pass "types"
+  else
+    fail "typescript"
+    (cd server && bunx tsc --noEmit) 2>&1 | tail -20
+  fi
+fi
+
+# --- Python -------------------------------------------------------------------
+if [ -n "$py_files" ]; then
+  ruff="$ROOT/vendor/Audio8_TTS/.venv/bin/ruff"
+  if [ ! -x "$ruff" ]; then
+    command -v ruff >/dev/null && ruff="ruff" || { command -v uvx >/dev/null && ruff="uvx ruff"; }
+  fi
+  if [ -x "${ruff%% *}" ] || command -v "${ruff%% *}" >/dev/null 2>&1; then
+    step "ruff (lint)…"
+    if $ruff check server/tts >/dev/null 2>&1; then pass "ruff lint"; else
+      fail "ruff lint — fix with: $ruff check --fix server/tts"
+      $ruff check server/tts 2>&1 | tail -20
+    fi
+    step "ruff (format)…"
+    if $ruff format --check server/tts >/dev/null 2>&1; then pass "ruff format"; else
+      fail "ruff format — fix with: $ruff format server/tts"
+    fi
+  else
+    printf '%s\n' "${DIM}  (ruff unavailable — skipped)${OFF}"
+  fi
+
+  step "pyright (types)…"
+  pyright="$ROOT/vendor/Audio8_TTS/.venv/bin/pyright"
+  if [ -x "$pyright" ]; then
+    if "$pyright" >/dev/null 2>&1; then pass "pyright"; else
+      fail "pyright"; "$pyright" 2>&1 | tail -20
+    fi
+  else
+    printf '%s\n' "${DIM}  (pyright unavailable — skipped)${OFF}"
+  fi
+
+  step "python syntax…"
+  py="$ROOT/vendor/Audio8_TTS/.venv/bin/python"
+  [ -x "$py" ] || py="$(command -v python3 || true)"
+  if [ -n "$py" ]; then
+    if "$py" -m compileall -q $py_files >/dev/null 2>&1; then pass "python syntax"; else
+      fail "python syntax"; "$py" -m compileall -q $py_files 2>&1 | tail -10
+    fi
+  fi
+fi
+
+# --- Shell --------------------------------------------------------------------
+if [ -n "$sh_files" ]; then
+  step "shell syntax…"
+  ok=1
+  for f in $sh_files; do bash -n "$f" || ok=0; done
+  [ "$ok" = 1 ] && pass "shell syntax" || fail "shell syntax"
+fi
+
+if [ "$failed" != 0 ]; then
+  printf '\n%s\n' "${RED}commit blocked${OFF} — fix the above, or bypass with ${BOLD}git commit --no-verify${OFF}"
+  exit 1
+fi
+exit 0

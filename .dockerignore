@@ -1,0 +1,28 @@
+# Keep the build context tiny — vendor/ alone is several GB.
+.git
+.gitignore
+
+# Runtime state: library, attachments, logs, caches. Mounted at runtime, never baked in.
+.zsync/
+
+# Vendored upstreams (model weights, venv, the Zotero source clone).
+vendor/
+bun-example/
+
+# Installed per-stage inside the image from the lockfile.
+**/node_modules
+
+# Local config may hold host-specific paths; the image ships config.example.toml
+# and compose mounts the real one read-only.
+config.toml
+
+# Docs and tooling that don't affect the runtime image.
+*.md
+!server/tts/voices/**
+.vscode/
+.idea/
+**/__pycache__/
+**/*.pyc
+Dockerfile
+docker-compose.yml
+.dockerignore

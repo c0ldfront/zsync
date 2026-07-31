@@ -1,0 +1,29 @@
+# Bun runtime + package-manager configuration.
+# Docs: https://bun.sh/docs/runtime/bunfig
+
+# Bun auto-loads .env files; nothing here should hard-code secrets.
+telemetry = false
+
+[install]
+# Reproducible installs: fail rather than silently resolving a different tree.
+exact = true
+frozenLockfile = true
+# The published image installs with --production; keep dev tooling out of it.
+production = false
+# Fall back to the registry only for what the lockfile pins.
+registry = "https://registry.npmjs.org"
+
+[install.cache]
+# A shared cache directory makes CI and Docker layer caching effective.
+disable = false
+disableManifest = false
+
+[run]
+# Prefer locally installed binaries (biome, tsc) over anything global, so the
+# versions in package.json are the ones that actually run.
+bun = true
+
+[test]
+# `bun test` discovers *.test.ts beside the sources.
+root = "."
+coverage = false

@@ -1,0 +1,28 @@
+{
+	"name": "zotero-selfhost-sync-server",
+	"version": "1.0.0",
+	"module": "zotero-sync-server.ts",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"start": "bun run zotero-sync-server.ts",
+		"dev": "bun --hot zotero-sync-server.ts",
+		"typecheck": "tsc --noEmit",
+		"lint": "biome lint ..",
+		"format": "biome format --write ..",
+		"check": "biome check ..",
+		"fix": "biome check --write ..",
+		"verify": "bun run check && bun run typecheck",
+		"test": "bun test"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.6",
+		"@types/bun": "latest"
+	},
+	"peerDependencies": {
+		"typescript": "^5"
+	},
+	"dependencies": {
+		"zod": "^4.4.3"
+	}
+}
