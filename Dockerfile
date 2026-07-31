@@ -104,8 +104,11 @@ LABEL org.opencontainers.image.title="zotero-tts-service" \
       org.opencontainers.image.licenses="MIT"
 
 # libsndfile: soundfile's native dependency. curl: healthcheck.
+# gcc/g++: torch.compile's inductor backend generates C++ at RUNTIME and shells
+# out to a compiler; without one it raises InductorError and silently falls back
+# to eager, which is ~3.7x slower and risks the client's 30s request timeout.
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y libsndfile1 curl \
+    && apt-get install --no-install-recommends -y libsndfile1 curl gcc g++ \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -g "${GID}" app 2>/dev/null || true \
@@ -121,10 +124,16 @@ WORKDIR /app
 COPY server/tts/ ./server/tts/
 COPY config.example.toml ./
 
-# torch.compile writes its kernel cache here; a volume makes it survive restarts
-# so only the first container start pays the compilation cost.
+# Every cache this stack writes goes under the mounted volume, because the
+# container runs with a read-only root filesystem. In particular
+# `trust_remote_code=True` makes transformers write the model's custom modules
+# into HF_MODULES_CACHE (derived from HF_HOME), which otherwise defaults to
+# $HOME/.cache and fails with "Read-only file system". Keeping these on the
+# volume also means the compile cache survives restarts.
 ENV TORCHINDUCTOR_CACHE_DIR=/app/.zsync/cache/inductor \
-    TRITON_CACHE_DIR=/app/.zsync/cache/triton
+    TRITON_CACHE_DIR=/app/.zsync/cache/triton \
+    HF_HOME=/app/.zsync/cache/huggingface \
+    XDG_CACHE_HOME=/app/.zsync/cache
 RUN mkdir -p /app/.zsync/cache && chown -R "${UID}:${GID}" /app
 
 USER ${UID}:${GID}

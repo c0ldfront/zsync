@@ -137,9 +137,21 @@ def _compile_hot_paths() -> None:
     also avoids CUDA graphs' fixed memory pools, which suits our 1..MAX_BATCH
     variable batch sizes.
     """
+    import shutil
+
     import torch._dynamo
 
     torch._dynamo.config.suppress_errors = True  # fall back to eager on graph breaks
+
+    # Inductor generates C++ and shells out to a compiler. Without one it raises
+    # InductorError, and because we suppress errors the service keeps working —
+    # just ~3.7x slower. Say so plainly rather than degrading in silence.
+    if not any(shutil.which(cc) for cc in ("cc", "gcc", "clang")):
+        log(
+            "WARNING: no C compiler on PATH — torch.compile will fall back to "
+            "eager (~3.7x slower generation). Install gcc, or set compile = false "
+            "in config.toml to skip the attempt."
+        )
 
     def cloned(fn):
         compiled = torch.compile(fn)

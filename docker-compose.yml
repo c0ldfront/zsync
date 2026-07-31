@@ -58,8 +58,11 @@ services:
     stop_grace_period: 30s
     depends_on:
       tts:
-        condition: service_healthy
-        required: false # sync works fine if TTS is absent or still warming
+        # started, not healthy: TTS spends minutes compiling kernels on first
+        # boot and sync serves fine without it (Read Aloud just has no cloud
+        # voices until it is up).
+        condition: service_started
+        required: false
     read_only: true
     tmpfs:
       - /tmp
@@ -91,6 +94,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+      # Catch-all for any library that hardcodes $HOME/.cache; the caches we
+      # care about are redirected onto the volume in the Dockerfile.
+      - /home/app/.cache
     deploy:
       resources:
         reservations:
