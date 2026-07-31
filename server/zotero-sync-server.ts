@@ -537,19 +537,28 @@ log.info(color.dim("waiting for Zotero...\n"));
 
 // Graceful shutdown: stop accepting, let in-flight requests finish (a sync may be
 // mid-upload), then exit. Docker sends SIGTERM and waits `stop_grace_period`.
+const DRAIN_TIMEOUT_MS = 5000;
 let shuttingDown = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
 	process.on(signal, () => {
 		if (shuttingDown) return; // a second signal shouldn't interrupt the drain
 		shuttingDown = true;
 		log.info(color.dim(`\n${signal} — draining requests…`));
+		// Drain in-flight requests, but don't wait on idle keep-alive connections
+		// forever: force-close after DRAIN_TIMEOUT_MS so `docker stop` is quick.
+		const forced = setTimeout(() => {
+			log.info(color.dim("drain timed out — closing connections"));
+			void server.stop(true);
+		}, DRAIN_TIMEOUT_MS);
 		server
 			.stop()
 			.then(() => {
+				clearTimeout(forced);
 				log.info(color.dim("stopped"));
 				process.exit(0);
 			})
 			.catch((err: unknown) => {
+				clearTimeout(forced);
 				log.error(err instanceof Error ? err : new Error(String(err)));
 				process.exit(1);
 			});

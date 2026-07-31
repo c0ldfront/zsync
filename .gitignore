@@ -14,3 +14,6 @@ vendor/*
 # Python bytecode (created by ./zsync-up.sh --check running compileall).
 __pycache__/
 *.py[cod]
+
+# Local docker env (host UID/GID, ports).
+.env

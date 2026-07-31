@@ -1,6 +1,9 @@
 # Self-hosted Zotero — production compose.
 #
-#   UID=$(id -u) GID=$(id -g) docker compose up -d --build
+#   HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d --build
+#
+# (UID is readonly in bash, hence HOST_UID. Compose also reads a .env file —
+#  see .env.example — so plain `docker compose up -d --build` works too.)
 #   docker compose logs -f
 #   docker compose down                 # SIGTERM, then waits stop_grace_period
 #
@@ -17,7 +20,7 @@ name: zotero-selfhost
 x-common: &common
   restart: unless-stopped
   init: true # PID-1 reaper; our processes still get SIGTERM directly
-  user: "${UID:-1000}:${GID:-1000}"
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
   security_opt:
     - no-new-privileges:true
   logging:
@@ -25,8 +28,8 @@ x-common: &common
     options: { max-size: "10m", max-file: "3" }
 
 x-build-args: &build-args
-  UID: "${UID:-1000}"
-  GID: "${GID:-1000}"
+  UID: "${HOST_UID:-1000}"
+  GID: "${HOST_GID:-1000}"
   VERSION: "${VERSION:-dev}"
   REVISION: "${REVISION:-unknown}"
 

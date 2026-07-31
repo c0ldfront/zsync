@@ -42,7 +42,7 @@ page opens; close it) and sync runs against your server.
 ## Docker
 
 ```sh
-UID=$(id -u) GID=$(id -g) docker compose up -d --build
+HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d --build
 docker compose logs -f
 docker compose down          # SIGTERM, then waits out stop_grace_period
 docker compose up -d sync    # sync only, no GPU needed
@@ -50,8 +50,10 @@ docker compose up -d sync    # sync only, no GPU needed
 
 Notes on how it's set up:
 
-- **UID/GID** are build args, so files written into `.zsync/` are owned by *you*
-  on the host rather than by root.
+- **UID/GID** are build args (named `HOST_UID`/`HOST_GID` because bash makes
+  `UID` readonly), so files written into `.zsync/` are owned by *you* rather than
+  by root. Put them in `.env` — see `.env.example` — and plain
+  `docker compose up -d --build` picks them up.
 - **GPU** passthrough uses the standard `deploy.resources.reservations.devices`
   block and needs the NVIDIA Container Toolkit
   (`sudo nvidia-ctk runtime configure --runtime=docker`). PyTorch's cu13 wheels
